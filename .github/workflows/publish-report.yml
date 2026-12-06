@@ -1,0 +1,43 @@
+name: Publish report
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: skysheng7/dsci_522_dsci-individual-assignment-quarto-r:sha-512d931
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Make the figures and table
+        run: |
+          Rscript scripts/generate_figures.R \
+            --input_dir="data/00030067-eng.csv" --out_dir="results"
+
+      - name: Render the report into one HTML file
+        run: |
+          quarto render reports/qmd_example.qmd --to html -M embed-resources:true
+          mkdir -p _site
+          cp reports/qmd_example.html _site/index.html
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
